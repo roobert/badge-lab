@@ -1,0 +1,4 @@
+/build/
+/web/core.js.tmp
+.zig-cache/
+.DS_Store

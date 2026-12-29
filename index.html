@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Badge Lab · 40C3 LED editor</title>
+  <link rel="stylesheet" href="web/lab.css">
+  <link rel="icon" href="data:,">
+  <script defer src="web/core.js"></script>
+  <script defer src="web/images.js"></script>
+  <script defer src="web/gallery.js"></script>
+  <script defer src="web/badge.js"></script>
+  <script defer src="web/drawing.js"></script>
+  <script defer src="web/lab.js"></script>
+  <script defer src="web/transfer.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></symbol>
+    <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="i-badge" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M7 10v.4m5-.4v.4m5-.4v.4M7 14v.4m5-.4v.4m5-.4v.4" stroke-width="2.5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+    <symbol id="i-type" viewBox="0 0 24 24"><path d="M4 8V5h16v3m-8-3v14m-4 0h8"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="m3 21 5-1L21 7l-4-4L4 16ZM14 6l4 4M4 16l4 4"/></symbol>
+    <symbol id="i-resize" viewBox="0 0 24 24"><path d="M9 3v6H3m12 12v-6h6M3 3l6 6m6 6 6 6"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M3 9V3h6m12 12v6h-6M3 3l6 6m6 6 6 6"/></symbol>
+    <symbol id="i-restart" viewBox="0 0 24 24"><path d="M4 10a8.5 8.5 0 1 1 2 8M4 4v6h6"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 5v14l10-7ZM19 5v14"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4v16l13-8Z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 5v14m7-14v14" stroke-width="4"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-gallery" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
+  </svg>
+
+  <main>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#222321"/><path fill="#ff803f" d="M7 8h5v5H7zm8 0h5v5h-5zm8 0h5v5h-5zM7 16h5v5H7zm8 0h5v5h-5zm8 0h5v5h-5zM7 24h5v5H7zm8 0h5v5h-5z"/></svg>
+        <h1>Badge Lab</h1>
+      </div>
+      <div class="files">
+        <input id="file" type="file" accept=".gif,.png,.jpg,.jpeg,.webp" hidden>
+        <button id="open" aria-label="Import" title="Open a GIF or still image"><svg><use href="#i-import"/></svg><span>Import</span></button>
+        <div class="exports">
+          <button id="export" aria-label="Export" aria-expanded="false" aria-controls="downloads"><svg><use href="#i-export"/></svg><span>Export</span><svg class="down"><use href="#i-down"/></svg></button>
+          <div id="downloads" hidden>
+            <button id="png">Current frame <span>PNG</span></button>
+            <button id="gif">Animation <span>GIF</span></button>
+            <p id="gifInfo"></p>
+          </div>
+        </div>
+        <button id="review" class="dark" aria-haspopup="dialog" aria-label="Send to badge"><svg><use href="#i-badge"/></svg><span>Send<span> to badge</span></span></button>
+      </div>
+    </header>
+
+    <section class="panel" aria-label="Badge preview">
+      <div class="stage">
+        <div class="readout"><span id="state">Starting</span><span id="dimensions">44 × 11</span></div>
+        <div class="view">
+          <label class="picker">
+            <select id="orientation" aria-label="Badge orientation">
+              <option value="0">Horizontal</option>
+              <option value="-1">Vertical ↶</option>
+              <option value="1">Vertical ↷</option>
+            </select>
+            <svg class="down"><use href="#i-down"/></svg>
+          </label>
+          <button id="size" aria-pressed="false" aria-label="Compact preview" title="Switch between a large and pocket-sized preview"><svg><use href="#i-resize"/></svg><span>Compact</span></button>
+        </div>
+        <div class="device">
+          <canvas id="leds" width="1760" height="440" role="img" aria-label="44 by 11 LED preview"></canvas>
+        </div>
+        <div id="drop" hidden>Drop an image or GIF</div>
+      </div>
+      <div class="toolbar">
+        <div class="transport">
+          <button id="reset" title="Restart scene (R)" aria-label="Restart scene"><svg><use href="#i-restart"/></svg></button>
+          <button id="play" class="dark" title="Pause (Space)" aria-label="Pause"><svg><use href="#i-pause"/></svg></button>
+          <button id="step" title="Next frame (Right arrow)" aria-label="Next frame"><svg><use href="#i-next"/></svg></button>
+          <output id="frame" aria-live="off"></output>
+        </div>
+        <div class="appearance">
+          <div id="colors" role="group" aria-label="LED color"></div>
+          <label class="brightness" title="Preview brightness">
+            <svg><use href="#i-sun"/></svg>
+            <input id="brightness" aria-label="Preview brightness" type="range" min="25" max="100" step="25" value="100">
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <div class="modeBar">
+      <nav aria-label="Modes">
+        <button data-scene="gallery" aria-pressed="true"><svg><use href="#i-gallery"/></svg>Animations</button>
+        <button data-scene="text" aria-pressed="false"><svg><use href="#i-type"/></svg>Text</button>
+        <button data-scene="draw" aria-pressed="false"><svg><use href="#i-pen"/></svg>Draw</button>
+      </nav>
+      <button id="edit" title="Copy this loop to Draw. Undo restores your previous drawing."><svg><use href="#i-pen"/></svg>Edit in Draw</button>
+    </div>
+
+    <section class="settings" aria-label="Scene settings">
+      <div>
+        <div id="gallery">
+          <label for="effect">Animation <span id="position"></span></label>
+          <div class="chooser">
+            <button id="prev" title="Previous animation ([)" aria-label="Previous animation"><svg><use href="#i-down"/></svg></button>
+            <select id="effect"></select>
+            <button id="next" title="Next animation (])" aria-label="Next animation"><svg><use href="#i-down"/></svg></button>
+          </div>
+          <p id="description"></p>
+          <div id="dissolveSettings" hidden>
+            <label for="word">Text</label>
+            <div class="field"><input type="text" id="word" maxlength="7" value="40C3" placeholder="40C3" autocomplete="off" spellcheck="false"></div>
+          </div>
+          <div id="catSettings" hidden>
+            <label for="greeting">Greeting</label>
+            <div class="field"><input id="greeting" type="text" value="MOIN" spellcheck="false" maxlength="4" autocomplete="off"><span id="pets">0 pets</span></div>
+          </div>
+          <div id="imported" hidden>
+            <label for="threshold">Threshold</label>
+            <input type="range" id="threshold" min="1" max="255" value="128">
+          </div>
+        </div>
+        <div id="text" hidden>
+          <label for="message">Scrolling text</label>
+          <div class="textline">
+            <div class="field"><input id="message" type="text" maxlength="96" value="HELLO 40C3!" spellcheck="false" autocomplete="off"></div>
+            <select id="axis" aria-label="Scroll axis"><option value="0">Across</option><option value="1">Vertical</option></select>
+          </div>
+        </div>
+        <div id="draw" hidden>
+          <h2>Draw on the display</h2>
+          <p>Drag to paint or start on a lit LED to erase. Duplicate a frame to build on it.</p>
+        </div>
+      </div>
+      <div>
+        <h2 id="keys">Animation controls</h2>
+        <div class="keys">
+          <button id="a" aria-keyshortcuts="A"><kbd>A</kbd><span>Heat up</span></button>
+          <button id="b" aria-keyshortcuts="B"><kbd>B</kbd><span>Outline</span></button>
+        </div>
+      </div>
+      <div id="library" role="group" aria-label="Animation previews" hidden></div>
+      <div id="timeline" hidden>
+        <div class="frameTools">
+          <h2>Frames <span id="capacity"></span></h2>
+          <button id="addFrame" title="Insert a blank frame after this one">+ Add frame</button>
+          <button id="duplicateFrame" title="Copy this frame">Duplicate</button>
+          <button id="earlier" aria-label="Move frame earlier" title="Move frame earlier"><svg><use href="#i-down"/></svg></button>
+          <button id="later" aria-label="Move frame later" title="Move frame later"><svg><use href="#i-down"/></svg></button>
+          <button id="deleteFrame" aria-label="Delete frame" title="Delete frame"><svg viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7"/></svg></button>
+        </div>
+        <div id="filmstrip" role="group" aria-label="Drawing frames"></div>
+      </div>
+    </section>
+    <p id="notice" role="status" hidden></p>
+    <footer id="hint">Space to pause · → to step · R to restart</footer>
+    <noscript>Enable JavaScript to run Badge Lab.</noscript>
+  </main>
+  <dialog id="transfer" aria-labelledby="transferTitle">
+    <div class="transferTop">
+      <h2 id="transferTitle">Send to badge</h2>
+      <button id="closeTransfer" aria-label="Close preview" autofocus><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="transferBody">
+      <div class="checkStage">
+        <canvas id="checkLeds" role="img" aria-label="Badge playback preview"></canvas>
+      </div>
+      <div class="transferInfo">
+        <h3 id="checkTitle"></h3>
+        <p id="checkDetails"></p>
+        <div id="checkTransport">
+          <button id="checkPlay" aria-label="Pause preview"><svg><use href="#i-pause"/></svg></button>
+          <button id="checkStep" aria-label="Next preview frame"><svg><use href="#i-next"/></svg></button>
+          <span id="checkFrame"></span>
+        </div>
+        <p id="checkTime"></p>
+        <button id="saveCheck"><svg><use href="#i-export"/></svg>Save badge GIF</button>
+      </div>
+    </div>
+    <p class="warning" id="replaceWarning"><strong>Upload replaces all saved messages</strong> with this one. Choosing a badge only checks the connection.</p>
+    <progress id="usbProgress" hidden aria-label="USB upload"></progress>
+    <p id="usbStatus" role="status"></p>
+    <div class="transferActions">
+      <button id="choose">Choose badge</button>
+      <button id="send" class="dark" aria-describedby="replaceWarning" disabled>Upload</button>
+    </div>
+  </dialog>
+</body>
+</html>
