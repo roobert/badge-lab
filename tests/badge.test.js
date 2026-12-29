@@ -29,7 +29,8 @@ test('all scenes and rotations fit stock playback with the correct tiles and a c
       const frames = Array.from({ length: n }, (_, i) => render(i));
       assert.ok(frames.length > 1 && frames.length <= 42);
       assert.ok(frames.some(f => !Buffer.from(frames[0]).equals(f)));
-      if (id >= 4) assert.ok(n === 36 || n === 42);
+      if (id === scenes.find(s => s.slug === 'battery').id) assert.equal(n, 8);
+      else if (id >= 4) assert.ok(n === 36 || n === 42);
       const data = badge.pack(frames);
       assert.ok(data.slice(8, 16).every(v => v === 0x55));
       assert.equal(data.length % 64, 0);

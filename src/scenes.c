@@ -2,17 +2,17 @@
 
 /* Standalone C, with no browser or board dependencies. Each tick is a badge frame. */
 static Column fb[WIDTH];
-static char label[MESSAGE_SIZE];
+static char label[2 * MESSAGE_SIZE];
 static int scene, count, pinned, direction, inverted, boost, lane, storm, wind;
 static uint32_t last_pet, anchor;
 static int offset;
 int rotation;
-static int vertical;
+static int scroll;
 static int a, b;
 
-void layout(int turn, int scroll_vertical) {
+void layout(int turn, int scroll_mode) {
     rotation = turn;
-    vertical = scroll_vertical;
+    scroll = scroll_mode;
     anchor = offset = 0;
 }
 
@@ -24,14 +24,26 @@ static int length(void) {
     return n;
 }
 
-/* Internal phase units describe motion, not frames stored on the badge. */
-static int steps(void) {
-    if (scene >= LAVA) return gallery_steps(scene);
-    if (scene == MARQUEE && vertical) {
+/* Distance in pixels before the marquee repeats, before frame sampling. */
+int scroll_distance(void) {
+    if (scroll == TWO_LINES || scroll == OPPOSITE) {
+        int top = small_width(label, MESSAGE_SIZE - 1);
+        int bottom = small_width(label + MESSAGE_SIZE, MESSAGE_SIZE - 1);
+        int cycle = (top > bottom ? top : bottom) + 6;
+        int width = rotation ? HEIGHT : WIDTH;
+        return cycle < width ? width : cycle;
+    }
+    if (scroll == VERTICAL) {
         int n = length(), per_line = rotation ? 1 : 7;
         return ((n + per_line - 1) / per_line + 1) * 10;
     }
-    if (scene == MARQUEE) return 6 * length() + 8;
+    return 6 * length() + 8;
+}
+
+/* Internal phase units describe motion, not frames stored on the badge. */
+static int steps(void) {
+    if (scene >= LAVA) return gallery_steps(scene);
+    if (scene == MARQUEE) return scroll_distance();
     if (scene == SPACE) return WIDTH;
     if (scene == RAIN) return 48;
     return 32;
@@ -71,7 +83,7 @@ static int position(uint32_t tick) {
 
 void press(int key, uint32_t tick) {
     if (scene >= LAVA) {
-        int states = scene == GRAVITY ? 4 : 2;
+        int states = scene == BATTERY ? 3 : scene == GRAVITY ? 4 : 2;
         if (key == KEY_A) a = (a + 1) % states;
         else b = !b;
     } else if (scene == CAT) {
@@ -173,7 +185,18 @@ static void cat(uint32_t tick) {
 static void marquee(uint32_t tick) {
     int w = rotation ? HEIGHT : WIDTH, h = rotation ? WIDTH : HEIGHT;
     int pos = phase(position(tick)), cycle = steps();
-    if (vertical) {
+    if (scroll == TWO_LINES || scroll == OPPOSITE) {
+        /* Both rows share a period so they wrap together even at unequal lengths. */
+        for (int row = 0; row < 2; row++) {
+            const char *s = label + row * MESSAGE_SIZE;
+            int width = small_width(s, MESSAGE_SIZE - 1);
+            int start = width < w ? (w - width) / 2 : 0;
+            int shift = row && scroll == OPPOSITE ? pos : -pos;
+            int x = (start + shift + cycle) % cycle;
+            for (x -= cycle; x < w; x += cycle)
+                small_at(fb, x, (h - 11) / 2 + 6 * row, s, MESSAGE_SIZE - 1, 1);
+        }
+    } else if (scroll == VERTICAL) {
         int n = length(), per_line = rotation ? 1 : 7;
         for (int top = 2 - pos; top < h; top += cycle) {
             for (int k = 0; k < n; k += per_line) {

@@ -98,11 +98,11 @@ test('all scenes loop deterministically and survive a GIF round trip in either o
 });
 
 test('every animation has a lit preview, two working buttons and a repeatable reset', () => {
-  assert.equal(animations.length, 14);
-  assert.equal(new Set(animations.map(item => item.slug)).size, 14);
+  assert.equal(animations.length, 15);
+  assert.equal(new Set(animations.map(item => item.slug)).size, 15);
   assert.deepEqual(
     scenes,
-    Array.from({ length: 15 }, (_, i) => i)
+    Array.from({ length: 16 }, (_, i) => i)
   );
   for (const { id, name, sample, a, b } of animations) {
     for (const turn of [-1, 0]) {

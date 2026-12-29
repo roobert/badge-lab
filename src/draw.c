@@ -58,3 +58,55 @@ void text(Column *fb, int x, int y, const char *s) {
                 if (font[c][j] & (16u >> i)) pixel(fb, x + i, y + j);
     }
 }
+
+/* Compact capitals for two 5-pixel lines separated by one dark row. */
+static const uint8_t small[96][5] = {
+    ['A']={2,5,7,5,5}, ['B']={6,5,6,5,6}, ['C']={3,4,4,4,3}, ['D']={6,5,5,5,6},
+    ['E']={7,4,6,4,7}, ['F']={7,4,6,4,4}, ['G']={3,4,5,5,3}, ['H']={5,5,7,5,5},
+    ['I']={7,2,2,2,7}, ['J']={1,1,1,5,2}, ['K']={5,5,6,5,5}, ['L']={4,4,4,4,7},
+    ['M']={5,7,7,5,5}, ['N']={5,7,7,7,5}, ['O']={2,5,5,5,2}, ['P']={6,5,6,4,4},
+    ['Q']={2,5,5,7,3}, ['R']={6,5,6,5,5}, ['S']={3,4,2,1,6}, ['T']={7,2,2,2,2},
+    ['U']={5,5,5,5,7}, ['V']={5,5,5,5,2}, ['W']={5,5,7,7,5}, ['X']={5,5,2,5,5},
+    ['Y']={5,5,2,2,2}, ['Z']={7,1,2,4,7},
+    ['0']={7,5,5,5,7}, ['1']={2,6,2,2,7}, ['2']={6,1,2,4,7}, ['3']={6,1,2,1,6},
+    ['4']={5,5,7,1,1}, ['5']={7,4,6,1,6}, ['6']={3,4,7,5,7}, ['7']={7,1,2,2,2},
+    ['8']={7,5,7,5,7}, ['9']={7,5,7,1,6}, ['!']={2,2,2,0,2}, ['?']={6,1,2,0,2},
+    [':']={0,2,0,2,0}, ['.']={0,0,0,0,2}, ['-']={0,0,7,0,0}, ['/']={1,1,2,4,4},
+    [39]={2,2,0,0,0}, ['+']={0,2,7,2,0}, ['&']={2,5,2,5,3}
+};
+
+static int wide_index(char c) {
+    return c == 'M' ? 0 : c == 'N' ? 1 : c == 'W' ? 2 : -1;
+}
+
+int small_width(const char *s, int n) {
+    int width = 0;
+    for (int k = 0; k < n && s[k]; k++)
+        width += wide_index(s[k]) >= 0 ? 6 : 4;
+    return width;
+}
+
+/* Give diagonal strokes more room when the line fits. */
+void small_text(Column *fb, int y, const char *s, int n) {
+    int width = rotation ? HEIGHT : WIDTH;
+    int advance = small_width(s, n);
+    int wide = advance <= width;
+    small_at(fb, (width + 1 - (wide ? advance : 4 * n)) / 2, y, s, n, wide);
+}
+
+void small_at(Column *fb, int x, int y, const char *s, int n, int wide_letters) {
+    static const uint8_t wide[][5] = {
+        {17,27,21,17,17}, {17,25,21,19,17}, {17,17,21,27,17}
+    };
+    for (int k = 0; k < n && s[k] && x < (rotation ? HEIGHT : WIDTH); k++) {
+        unsigned char c = s[k];
+        if (c >= 96) c = '?';
+        int index = wide_index(c);
+        int size = wide_letters && index >= 0 ? 5 : 3;
+        const uint8_t *glyph = size == 5 ? wide[index] : small[c];
+        for (int j = 0; j < 5; j++)
+            for (int i = 0; i < size; i++)
+                if (glyph[j] & (1u << (size - 1 - i))) pixel(fb, x + i, y + j);
+        x += size + 1;
+    }
+}

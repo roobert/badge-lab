@@ -4,7 +4,7 @@ TMPDIR ?= /tmp
 export ZIG_GLOBAL_CACHE_DIR ?= $(TMPDIR)/badge-lab-zig
 export ZIG_LOCAL_CACHE_DIR ?= $(ZIG_GLOBAL_CACHE_DIR)/local
 CFLAGS = -std=c11 -Wall -Wextra -Werror -Oz -fno-builtin
-API = reset message render press period control layout environment
+API = reset message render press period scroll_distance control layout environment
 SOURCES = src/scenes.c src/draw.c src/gallery.c
 
 .PHONY: all test

@@ -114,7 +114,7 @@ test('all gallery effects copy the displayed frame and the complete configured l
     assert.deepEqual(Object.keys(tabs), ['gallery', 'text', 'draw']);
     assert.equal($('#effect').value, hash ? 'rain' : 'lava');
     const cards = $('#library').children;
-    assert.equal(cards.length, 14);
+    assert.equal(cards.length, 15);
     for (const card of cards) {
       card.click();
       assert.equal($('#effect').value, card.value);
@@ -167,7 +167,7 @@ test('repeated imports share one gallery entry and transfer the adjusted frames 
   for (const name of ['moin.gif', 'dissolve.gif']) {
     await load({ name, type: 'image/gif', arrayBuffer: () => fixture(name) });
     assert.equal($('#effect').value, 'file');
-    assert.equal($('#library').children.length, 15);
+    assert.equal($('#library').children.length, 16);
     assert.equal($('#imported').hidden, false);
     $('#a').click();
     const inverted = snapshot();
@@ -232,4 +232,131 @@ test('USB review waits for a pending import and recovers if it fails', async () 
   assert.match($('#notice').textContent, /Import failed/);
   assert.equal($('#review').disabled, false);
   assert.equal($('#effect').value, 'lava');
+});
+
+test('Social Battery keeps two optional lines per state and uploads selected state first', async () => {
+  for (const hash of ['#battery', '#vertical/battery']) {
+    const hid = mockHid();
+    const { $, snapshot } = editor(hash, hid);
+    const change = (i, value) => {
+      const field = $('#line' + i);
+      field.value = value;
+      field.oninput();
+    };
+    const original = snapshot();
+    assert.equal($('#line1').placeholder, 'SAY HI!');
+    change(0, 'Ada');
+    assert.notDeepEqual(snapshot(), original);
+    change(0, '');
+    assert.deepEqual(snapshot(), original);
+    change(0, 'Ada');
+    $('#b').click();
+    const open = snapshot();
+    $('#state2').click();
+    assert.equal($('#line0').value, '');
+    change(1, 'RESTING');
+    const busy = snapshot();
+    $('#a').click();
+    assert.equal($('#line0').value, 'Ada');
+    assert.deepEqual(snapshot(), open);
+    $('#a').click();
+    change(0, 'HELLO');
+    change(1, '5 MIN');
+    const brief = snapshot();
+    $('#review').click();
+    assert.match($('#checkDetails').textContent, /all 3 messages/);
+    await $('#choose').click();
+    assert.equal(hid.reports.length, 0);
+    await $('#send').click();
+    const data = Buffer.concat(hid.reports);
+    assert.deepEqual([...data.subarray(16, 32)], [0,48,0,48,0,48,0,0,0,0,0,0,0,0,0,0]);
+    const badge = readScript('badge', 'stockBadge');
+    for (const [i, frames] of [brief, busy, open].entries()) {
+      const start = 64 + i * 8 * 66;
+      assert.deepEqual(data.subarray(start, start + 528), Buffer.from(badge.pack(frames)).subarray(64, 592));
+    }
+    assert.deepEqual(snapshot(), brief);
+  }
+});
+
+test('Pink selects the preview color without changing badge pixels', () => {
+  const { $, snapshot } = editor();
+  const before = snapshot();
+  const swatches = $('#colors').children;
+  swatches.find(button => button['aria-label'] === 'Pink').click();
+  assert.deepEqual(swatches.filter(button => button['aria-pressed'] === 'true').map(button => button.title), ['Pink']);
+  assert.deepEqual(snapshot(), before);
+});
+
+test('two-line scrolling keeps both inputs, reverses in place and uploads the displayed loop', async () => {
+  const hid = mockHid();
+  const { $, snapshot, tabs, current } = editor('#text', hid);
+  const axis = $('#axis');
+  function choose(mode) {
+    axis.value = mode;
+    axis.onchange({ target: axis });
+  }
+  assert.ok($('#secondLine').hidden);
+  choose('2');
+  assert.equal($('#secondLine').hidden, false);
+  for (const id of ['#message', '#message2']) {
+    $(id).value = 'HELLO';
+    $(id).oninput();
+  }
+  const together = snapshot();
+  const top = f => f.slice(0, 220);
+  const bottom = f => f.slice(264);
+  for (const f of together) {
+    assert.deepEqual(top(f), bottom(f));
+    assert.ok(!f.slice(220, 264).some(Boolean));
+  }
+  choose('3');
+  const opposite = snapshot();
+  assert.ok(opposite.length <= 42);
+  assert.notDeepEqual(opposite, together);
+  for (const [i, f] of opposite.entries()) {
+    assert.deepEqual(top(f), top(together[i]));
+    assert.deepEqual(bottom(f), top(together[(together.length - i) % together.length]));
+  }
+  choose('0');
+  assert.ok($('#secondLine').hidden);
+  choose('3');
+  assert.deepEqual(snapshot(), opposite);
+  $('#step').click();
+  $('#a').click();
+  assert.deepEqual(current(), opposite[1]);
+  $('#step').click();
+  assert.deepEqual(current(), opposite[0]);
+  $('#b').click();
+  const inverted = snapshot();
+  assert.deepEqual(inverted[0], opposite[0].map(v => 1 - v));
+  $('#edit').click();
+  assert.deepEqual(snapshot(), inverted);
+  tabs.text.click();
+  $('#review').click();
+  await $('#choose').click();
+  await $('#send').click();
+  const packed = readScript('badge', 'stockBadge').pack(inverted);
+  assert.deepEqual(Buffer.concat(hid.reports).fill(0, 38, 44), Buffer.from(packed).fill(0, 38, 44));
+});
+
+test('Text caps all scroll styles at 42 frames and flags fast loops based on the longer row', () => {
+  for (const hash of ['#text', '#vertical/text']) {
+    const { $, snapshot } = editor(hash);
+    const axis = $('#axis');
+    for (const mode of ['0', '1', '2', '3']) {
+      axis.value = mode;
+      axis.onchange({ target: axis });
+      $('#message').value = 'HI';
+      $('#message').oninput();
+      const field = $(Number(mode) >= 2 ? '#message2' : '#message');
+      field.value = 'W'.repeat(96);
+      field.oninput();
+      assert.equal(snapshot().length, 42);
+      assert.match($('#textBudget').textContent, /42 \/ 42 frames.*Shorten/);
+      field.value = 'OK';
+      field.oninput();
+      assert.doesNotMatch($('#textBudget').textContent, /Shorten/);
+    }
+  }
 });

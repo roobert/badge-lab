@@ -109,6 +109,17 @@
             <button id="next" title="Next animation (])" aria-label="Next animation"><svg><use href="#i-down"/></svg></button>
           </div>
           <p id="description"></p>
+          <div id="batterySettings" hidden>
+            <div id="states" role="group" aria-label="Starting message">
+              <button id="state0">Open</button>
+              <button id="state1">Brief</button>
+              <button id="state2">Busy</button>
+            </div>
+            <div class="socialLines">
+              <label>Line 1 <span class="field"><input id="line0" maxlength="9" autocomplete="off"></span></label>
+              <label>Line 2 <span class="field"><input id="line1" maxlength="9" autocomplete="off"></span></label>
+            </div>
+          </div>
           <div id="dissolveSettings" hidden>
             <label for="word">Text</label>
             <div class="field"><input type="text" id="word" maxlength="7" value="40C3" placeholder="40C3" autocomplete="off" spellcheck="false"></div>
@@ -123,11 +134,21 @@
           </div>
         </div>
         <div id="text" hidden>
-          <label for="message">Scrolling text</label>
+          <label for="message" id="messageLabel">Scrolling text</label>
           <div class="textline">
             <div class="field"><input id="message" type="text" maxlength="96" value="HELLO 40C3!" spellcheck="false" autocomplete="off"></div>
-            <select id="axis" aria-label="Scroll axis"><option value="0">Across</option><option value="1">Vertical</option></select>
+            <select id="axis" aria-label="Scroll style">
+              <option value="0">Across</option>
+              <option value="1">Vertical</option>
+              <option value="2">Two lines</option>
+              <option value="3">Opposite</option>
+            </select>
           </div>
+          <div id="secondLine" hidden>
+            <label for="message2">Bottom line</label>
+            <div class="field"><input id="message2" type="text" maxlength="96" value="SAY HI!" spellcheck="false" autocomplete="off"></div>
+          </div>
+          <p id="textBudget" role="status"></p>
         </div>
         <div id="draw" hidden>
           <h2>Draw on the display</h2>
@@ -179,7 +200,7 @@
         <button id="saveCheck"><svg><use href="#i-export"/></svg>Save badge GIF</button>
       </div>
     </div>
-    <p class="warning" id="replaceWarning"><strong>Upload replaces all saved messages</strong> with this one. Choosing a badge only checks the connection.</p>
+    <p class="warning" id="replaceWarning"><strong>Upload replaces all saved messages</strong>. Choosing a badge only checks the connection.</p>
     <progress id="usbProgress" hidden aria-label="USB upload"></progress>
     <p id="usbStatus" role="status"></p>
     <div class="transferActions">

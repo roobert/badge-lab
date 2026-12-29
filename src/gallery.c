@@ -406,6 +406,37 @@ static void gravity(int t, int direction, int extra) {
             }
 }
 
+/* Each state has two optional 9-character lines, stored in 10-byte slots. */
+static void battery(int t, int state, int style) {
+    static const char *const defaults[] = {"COME", "SAY HI!", "QUICK", "CHAT OK", "PLEASE", "NO CHAT"};
+    for (int row = 0; row < 2; row++) {
+        int slot = state * 2 + row;
+        const char *s = message() + 10 * slot;
+        if (!*s) s = defaults[slot];
+        int n = 0;
+        while (n < 9 && s[n]) n++;
+        if (!rotation) {
+            small_text(out, 6 * row, s, n);
+        } else {
+            int rows = (n + 2) / 3;
+            int y = row ? 45 - 6 * rows : 0;
+            for (int i = 0; i < n; i += 3) {
+                int count = min_i(3, n - i);
+                small_text(out, y, s + i, count);
+                y += 6;
+            }
+        }
+    }
+    int pos = abs_i(t - 7) * 4 / 7;
+    for (int i = 0; i < 2; i++) {
+        int offset = i ? pos : -pos;
+        int x = rotation ? 5 + offset : i * 43;
+        int y = rotation ? 21 : 5 + offset;
+        dot(x, y);
+        if (style) dot(x, y + 1);
+    }
+}
+
 typedef void (*Animation)(int tick, int a, int b);
 static const struct {
     Animation draw;
@@ -414,7 +445,7 @@ static const struct {
     [LAVA] = {lava, 64},           [DEEP] = {deep, 80},           [HOURGLASS] = {hourglass, 96},
     [WATERFALL] = {waterfall, 64}, [LIGHTNING] = {lightning, 64}, [WIREFRAME] = {wireframe, 64},
     [DISSOLVE] = {dissolve, 64},   [GARDEN] = {garden, 64},       [GLITCH] = {glitch, 80},
-    [CONTACT] = {contact, 64},     [GRAVITY] = {gravity, 96}
+    [CONTACT] = {contact, 64},     [GRAVITY] = {gravity, 96},     [BATTERY] = {battery, 14}
 };
 
 int gallery_steps(int scene) {

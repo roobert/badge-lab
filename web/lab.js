@@ -20,7 +20,7 @@ let imported,
   inverted = false,
   drawIndex = 0;
 const drawing = createDrawing(stockBadge.maxFrames);
-const colors = { Amber: '#ff8736', Red: '#ff4136', Green: '#4be881', Blue: '#459cff', White: '#e8eefc' };
+const colors = { Amber: '#ff8736', Red: '#ff4136', Green: '#4be881', Blue: '#459cff', Pink: '#ff59ad', White: '#e8eefc' };
 let color = 'Amber';
 
 const moduleBytes = Uint8Array.from(atob(badgeWasm), c => c.charCodeAt(0));
@@ -44,9 +44,31 @@ function sceneTitle() {
   return animation.name;
 }
 
+const socialLines = [['', ''], ['', ''], ['', '']];
+const lineFields = [$('#line0'), $('#line1')];
+const stateButtons = socialLines.map((_, i) => $('#state' + i));
+
+const compactCharacter = /^[A-Z0-9 !?:./'+&-]$/;
+function writeSocial(renderer) {
+  const bytes = new Uint8Array(renderer.memory.buffer, renderer.message(), 60);
+  bytes.fill(0);
+  let valid = true;
+  socialLines.flat().forEach((line, slot) => {
+    const value = line.trim().toUpperCase();
+    if (value.length > 9) valid = false;
+    Array.from(value).slice(0, 9).forEach((c, i) => {
+      const supported = compactCharacter.test(c);
+      if (!supported) valid = false;
+      bytes[10 * slot + i] = supported ? c.charCodeAt(0) : 63;
+    });
+  });
+  return valid;
+}
+
 function chooseAnimation(index) {
   animation = library[(index + library.length) % library.length];
   $('#dissolveSettings').hidden = animation.slug !== 'dissolve';
+  $('#batterySettings').hidden = animation.slug !== 'battery';
   $('#catSettings').hidden = animation.slug !== 'cat';
   $('#imported').hidden = animation !== imported;
   $('#description').hidden = animation === imported;
@@ -84,6 +106,7 @@ function drawCard(item, index) {
     return;
   }
   preview.reset(item.id);
+  if (item.slug === 'battery') writeSocial(preview);
   if (fields[item.slug]) writeLabel(preview, fields[item.slug].value);
   paintThumbnail(thumb, boardBits(preview, item.sample));
 }
@@ -118,15 +141,15 @@ function buildLibrary() {
   };
 }
 
-function writeLabel(renderer, value) {
-  const label = new Uint8Array(renderer.memory.buffer, renderer.message(), 97);
+function writeLabel(renderer, value, row = 0, compact = false) {
+  const label = new Uint8Array(renderer.memory.buffer, renderer.message() + row * 97, 97);
   label.fill(0);
   let i = 0,
     supported = true;
   for (const c of value.toUpperCase()) {
     if (i === label.length - 1) break;
     const code = c.charCodeAt(0);
-    const valid = code >= 32 && code <= 95;
+    const valid = compact ? compactCharacter.test(c) : code >= 32 && code <= 95;
     if (!valid) supported = false;
     label[i++] = valid ? code : 63;
   }
@@ -161,6 +184,10 @@ function saveLoop(frames) {
   download(new Blob([bytes], { type: 'image/gif' }), 'gif');
 }
 
+function twoLines() {
+  return ['2', '3'].includes($('#axis').value);
+}
+
 function orient(value) {
   const previous = turn;
   const wasVertical = Boolean(turn);
@@ -169,7 +196,7 @@ function orient(value) {
   height = turn ? 44 : 11;
   $('main').classList.toggle('portrait', Boolean(turn));
   $('#orientation').value = String(turn);
-  if (wasVertical !== Boolean(turn)) $('#axis').value = turn ? '1' : '0';
+  if (!twoLines() && wasVertical !== Boolean(turn)) $('#axis').value = turn ? '1' : '0';
   $('#dimensions').textContent = width + ' × ' + height;
   canvas.width = width * 40;
   canvas.height = height * 40;
@@ -304,6 +331,13 @@ function buttons() {
         second = core.control(2);
       words = [animation.a[first % animation.a.length], animation.b[second % animation.b.length]];
       let info = animation.description;
+      if (animation.slug === 'battery') {
+        stateButtons.forEach((button, i) => button.setAttribute('aria-pressed', i === first));
+        lineFields.forEach((field, i) => {
+          field.value = socialLines[first][i];
+          field.placeholder = animation.lines[first][i];
+        });
+      }
       if (animation.slug === 'dissolve') info += turn ? ' Shows up to 5 letters.' : ' Shows up to 7 letters.';
       if (animation.slug === 'cat') $('#pets').textContent = first + (first === 1 ? ' pet' : ' pets');
       if (animation.slug === 'space')
@@ -320,7 +354,7 @@ function buttons() {
     case 'text': {
       const vertical = $('#axis').value === '1';
       const direction = core.control(1) === 1 ? (vertical ? 'down' : 'right') : vertical ? 'up' : 'left';
-      words = ['Scroll ' + direction, core.control(2) ? 'Restore' : 'Invert'];
+      words = [$('#axis').value === '3' ? 'Reverse both' : 'Scroll ' + direction, core.control(2) ? 'Restore' : 'Invert'];
       break;
     }
     case 'draw':
@@ -333,11 +367,32 @@ function buttons() {
   b.querySelector('span').textContent = words[1];
 }
 
+function updateText() {
+  const dual = twoLines();
+  $('#messageLabel').textContent = dual ? 'Top line' : 'Scrolling text';
+  $('#secondLine').hidden = !dual;
+  const first = writeLabel(core, $('#message').value, 0, dual);
+  const second = !dual || writeLabel(core, $('#message2').value, 1, true);
+  const frames = core.period();
+  const stride = Math.ceil(core.scroll_distance() / frames);
+  const budget = $('#textBudget');
+  budget.textContent = frames + ' / ' + stockBadge.maxFrames + ' frames · ' +
+    (frames / stockBadge.fps).toFixed(1) + ' s per loop' +
+    (stride > 2 ? '. Up to ' + stride + ' pixels per frame. Shorten the text for smoother scrolling.' : '');
+  budget.classList.toggle('fast', stride > 2);
+  notice(first && second ? '' : 'This font uses basic Latin capitals. Unsupported characters appear as ?.');
+}
+
 function resetScene() {
   tick = 0;
   if (scene !== 'draw' && !isImport()) {
     core.reset(scene === 'text' ? textScene : animation.id);
-    const input = scene === 'text' ? $('#message') : fields[animation.slug];
+    if (scene === 'text') return updateText();
+    const input = fields[animation.slug];
+    if (scene === 'gallery' && animation.slug === 'battery') {
+      updateSocial();
+      return;
+    }
     const valid = !input || writeLabel(core, input.value);
     notice(valid ? '' : 'This font uses basic Latin capitals. Unsupported characters appear as ?.');
   }
@@ -385,6 +440,7 @@ function select(name, newAnimation = false) {
     resetScene();
   } else {
     tick = mode.tick;
+    if (scene === 'text') updateText();
   }
   buttons();
   paint();
@@ -473,7 +529,7 @@ for (const tab of document.querySelectorAll('[data-scene]')) {
     if (tab.dataset.scene !== scene) select(tab.dataset.scene);
   };
 }
-for (const field of [$('#greeting'), $('#message'), $('#word')]) {
+for (const field of [$('#greeting'), $('#message'), $('#message2'), $('#word')]) {
   field.oninput = () => {
     restart();
     if (scene === 'gallery') drawCard(animation, $('#effect').selectedIndex);
@@ -482,6 +538,25 @@ for (const field of [$('#greeting'), $('#message'), $('#word')]) {
     if (e.key === 'Enter') field.blur();
   };
 }
+function updateSocial() {
+  notice(writeSocial(core) ? '' : 'Use up to nine basic Latin letters, digits or simple punctuation per line.');
+}
+stateButtons.forEach((button, i) => {
+  button.onclick = () => {
+    const steps = (i - core.control(1) + stateButtons.length) % stateButtons.length;
+    for (let j = 0; j < steps; j++) core.press(1, tick);
+    buttons();
+    paint();
+  };
+});
+lineFields.forEach((field, i) => {
+  field.oninput = () => {
+    socialLines[core.control(1)][i] = field.value;
+    updateSocial();
+    drawCard(animation, $('#effect').selectedIndex);
+    paint();
+  };
+});
 $('#a').onclick = () => press(1);
 $('#b').onclick = () => press(2);
 $('#reset').onclick = () => restart();
@@ -499,6 +574,7 @@ $('#brightness').oninput = paint;
 $('#orientation').onchange = e => {
   const before = frameCount();
   orient(Number(e.target.value));
+  if (scene === 'text') updateText();
   if (scene === 'draw') buildFilmstrip();
   if (before !== frameCount()) {
     tick = 0;
@@ -510,6 +586,7 @@ $('#orientation').onchange = e => {
 };
 $('#axis').onchange = e => {
   core.layout(turn, Number($('#axis').value));
+  updateText();
   tick = 0;
   playback(running);
   buttons();

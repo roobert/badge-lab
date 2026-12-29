@@ -152,6 +152,9 @@ nav button[aria-pressed=true]:after {
   border-radius:9px; padding:0 14px;
 }
 .field:focus-within { outline:2px solid #347ac5 }
+#textBudget { font-size:13px }
+#textBudget.fast { color:#953c09 }
+#secondLine { margin-top:12px }
 .textline { display:grid; grid-template-columns: minmax(0,1fr) auto; gap:8px }
 #axis { appearance:auto; height:47px; padding:0 8px; background:white; border:1px solid #cecec7 }
 .field input { width:100%; height:45px; font:16px var(--mono); border:0; padding:0; text-transform:uppercase; background:transparent; outline:none }
@@ -233,6 +236,10 @@ footer { border-top:1px solid #e3e3dd; padding-top:15px; color:var(--muted); fon
 .chooser select { appearance:auto; padding:0 12px; min-width:0; font-size:15px }
 #prev svg,#earlier svg { transform:rotate(90deg) }
 #next svg,#later svg { transform:rotate(-90deg) }
+#states,.socialLines { display:flex; gap:6px; margin-top:10px }
+#states button,.socialLines label { flex:1; min-width:0 }
+#states button[aria-pressed=true] { color:white; background:var(--ink) }
+.socialLines .field { margin-top:5px }
 #description { font-size:13px; padding-top:8px }
 #dissolveSettings,#catSettings,#imported { margin-top:12px }
 #library { grid-column:1/-1; display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:9px }

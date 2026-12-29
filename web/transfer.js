@@ -12,7 +12,7 @@
   let connection = null,
     busy = false,
     resume = false;
-  let frames, frame, timer;
+  let frames, frame, timer, messages;
 
   $('#saveCheck').onclick = () => saveLoop(frames);
   function showFrame() {
@@ -48,13 +48,27 @@
     resume = running;
     playback(false);
     frames = snapshot();
+    messages = [frames];
+    if (scene === 'gallery' && animation.slug === 'battery') {
+      // Render the other slots without changing the editor's selected state.
+      preview.reset(animation.id);
+      preview.layout(turn, Number(Boolean(turn)));
+      writeSocial(preview);
+      if (core.control(2)) preview.press(2, 0);
+      for (let i = 0; i < core.control(1); i++) preview.press(1, 0);
+      for (let i = 1; i < socialLines.length; i++) {
+        preview.press(1, 0);
+        messages.push(frames.map((_, t) => boardBits(preview, t)));
+      }
+    }
     frame = 0;
     const still = frames.length === 1;
     const title = sceneTitle();
     const orientation = $('#orientation').selectedOptions[0].textContent;
     $('#checkTitle').textContent = title;
     $('#checkDetails').textContent =
-      orientation + ' · ' + (still ? 'Still image' : frames.length + ' frames');
+      orientation + ' · ' + (still ? 'Still image' : frames.length + ' frames') +
+      (messages.length > 1 ? ' · Uploads all 3 messages, starting with this one.' : '');
     display.width = width * 40;
     display.height = height * 40;
     display.setAttribute('aria-label', title + ' badge preview, ' + orientation);
@@ -77,7 +91,7 @@
   };
   dialog.onclose = async () => {
     play(false);
-    frames = null;
+    frames = messages = null;
     playback(resume);
     if (connection) {
       setBusy(true);
@@ -113,13 +127,13 @@
     setBusy(true);
     let completed = 0;
     try {
-      await stockBadge.send(connection.device, frames, (done, total) => {
+      await stockBadge.send(connection.device, messages.flat(), (done, total) => {
         completed = done;
         progress.max = total;
         progress.value = done;
         progress.hidden = false;
         status.textContent = 'Sending ' + done + ' of ' + total + ' · Keep USB connected.';
-      });
+      }, messages.length);
       status.textContent = 'Sent ' + completed + ' reports to CH583. Check playback on the badge.';
     } catch (error) {
       status.textContent =

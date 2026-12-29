@@ -128,4 +128,14 @@ const animations = [
     a: ['Pull left', 'Pull up', 'Pull right', 'Pull down'],
     b: ['More sand', 'Less sand'],
   },
+  {
+    id: 15,
+    slug: 'battery',
+    name: 'Social Battery',
+    sample: 0,
+    description: 'Upload all three messages. Tap the second badge button to switch.',
+    lines: [['COME', 'SAY HI!'], ['QUICK', 'CHAT OK'], ['PLEASE', 'NO CHAT']],
+    a: ['Next message', 'Next message', 'Next message'],
+    b: ['Long dots', 'Short dots'],
+  },
 ];

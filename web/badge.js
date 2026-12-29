@@ -22,16 +22,20 @@ const stockBadge = (() => {
     return { frames: selected, portrait };
   }
 
-  function pack(frames, date = new Date()) {
+  function pack(frames, date = new Date(), slots = 1) {
     if (!frames.length || frames.length > maxFrames) throw Error('Invalid frame count.');
-    const tiles = frames.length * tilesPerFrame;
+    if (!Number.isInteger(slots) || slots < 1 || slots > 8 || frames.length % slots)
+      throw Error('Expected equal-length message slots.');
+    const tiles = frames.length / slots * tilesPerFrame;
     // The header occupies the first report. Pad the last data report with zeros.
     const reports = 1 + Math.ceil((frames.length * frameSize) / reportSize);
     const bytes = new Uint8Array(reports * reportSize);
     bytes.set([0x77, 0x61, 0x6e, 0x67]); // "wang" stock message header
     bytes.fill(0x55, 8, 16); // Speed 6, animation mode 5, including still images
-    bytes[16] = tiles >> 8;
-    bytes[17] = tiles & 255; // Only slot 1 has a length.
+    for (let i = 0; i < slots; i++) {
+      bytes[16 + i * 2] = tiles >> 8;
+      bytes[17 + i * 2] = tiles & 255;
+    }
     bytes.set(
       [
         date.getFullYear() % 100,
@@ -95,9 +99,9 @@ const stockBadge = (() => {
     }
   }
 
-  async function send(device, frames, progress) {
+  async function send(device, frames, progress, slots = 1) {
     if (!device.opened || !compatible(device)) throw Error('Badge is disconnected or incompatible.');
-    const bytes = pack(frames);
+    const bytes = pack(frames, new Date(), slots);
     const reports = bytes.length / reportSize;
     progress(0, reports);
     for (let i = 0; i < reports; i++) {
