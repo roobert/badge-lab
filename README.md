@@ -1,6 +1,6 @@
 # Badge Lab
 
-An offline editor for the FOSSASIA 44 × 11 LED badge from 40C3. Preview 14 animations, scroll text or draw your own loops of up to 42 frames.
+An offline editor for the FOSSASIA LED badge from 40C3. Choose a **horizontal (44 × 11)** or **vertical (11 × 44)** layout to preview 14 animations, scroll text or draw your own loops of up to 42 frames.
 
 ![Amber LEDs spelling 40C3 dissolve into particles and reassemble](docs/dissolve.gif)
 
